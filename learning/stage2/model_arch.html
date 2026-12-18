@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>π 系列模型结构 · openpi Stage 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg0: #0c1218;
+      --bg1: #121b24;
+      --bg2: #1a2633;
+      --line: rgba(148, 178, 198, 0.22);
+      --text: #e8eef3;
+      --muted: #8aa0b3;
+      --prefix: #2bb7a9;
+      --prefix-soft: rgba(43, 183, 169, 0.14);
+      --suffix: #e0a045;
+      --suffix-soft: rgba(224, 160, 69, 0.14);
+      --vlm: #5b9fd4;
+      --vlm-soft: rgba(91, 159, 212, 0.14);
+      --out: #d97b6c;
+      --out-soft: rgba(217, 123, 108, 0.14);
+      --fast: #9b7ed9;
+      --fast-soft: rgba(155, 126, 217, 0.14);
+      --radius: 14px;
+      --font: "Outfit", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(1100px 600px at 12% -10%, rgba(43, 183, 169, 0.16), transparent 55%),
+        radial-gradient(900px 500px at 90% 0%, rgba(224, 160, 69, 0.12), transparent 50%),
+        linear-gradient(165deg, var(--bg0), #0f1720 45%, #0b1016);
+      line-height: 1.45;
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    header.hero {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 22px;
+      animation: rise 0.6s ease both;
+    }
+    .brand {
+      font-size: clamp(2rem, 4.5vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
+    .brand span { color: var(--prefix); }
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      max-width: 52ch;
+      font-size: 1.05rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin: 18px 0 22px;
+      animation: rise 0.7s ease both;
+    }
+    .seg {
+      display: inline-flex;
+      padding: 4px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      gap: 2px;
+    }
+    .seg button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 500 0.95rem var(--font);
+      padding: 10px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, transform 0.15s;
+    }
+    .seg button:hover { color: var(--text); }
+    .seg button.active {
+      background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.04));
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+    .mode-label {
+      margin-left: auto;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .stage {
+      display: grid;
+      gap: 16px;
+      animation: rise 0.75s ease both;
+    }
+
+    .io-row {
+      display: grid;
+      grid-template-columns: 1.1fr 2.2fr 0.9fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) {
+      .io-row { grid-template-columns: 1fr; }
+      .mode-label { margin-left: 0; width: 100%; }
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 14px 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 100%;
+      height: 2px;
+      background: var(--accent, var(--vlm));
+      opacity: 0.85;
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .chip-list { display: flex; flex-direction: column; gap: 8px; }
+    .chip {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.22);
+      border: 1px solid var(--line);
+      font-size: 0.92rem;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .chip:hover { transform: translateX(3px); border-color: rgba(255,255,255,0.2); }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--c, var(--vlm));
+      flex: 0 0 auto;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--vlm)) 25%, transparent);
+    }
+    .chip code {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    .arch {
+      --accent: linear-gradient(90deg, var(--prefix), var(--suffix));
+      min-height: 420px;
+      display: grid;
+      gap: 12px;
+    }
+    .arch-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .arch-title strong {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: rgba(0,0,0,0.2);
+    }
+
+    .lanes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      min-height: 210px;
+    }
+    @media (max-width: 700px) {
+      .lanes { grid-template-columns: 1fr; }
+    }
+
+    .lane {
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px dashed transparent;
+      position: relative;
+    }
+    .lane.prefix {
+      background: var(--prefix-soft);
+      border-color: color-mix(in srgb, var(--prefix) 45%, transparent);
+    }
+    .lane.suffix {
+      background: var(--suffix-soft);
+      border-color: color-mix(in srgb, var(--suffix) 45%, transparent);
+    }
+    .lane.fast {
+      background: var(--fast-soft);
+      border-color: color-mix(in srgb, var(--fast) 45%, transparent);
+      grid-column: 1 / -1;
+    }
+    .lane-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .lane-label em {
+      font-style: normal;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      opacity: 0.85;
+    }
+
+    .tok {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tok span {
+      font-size: 0.8rem;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.28);
+      border: 1px solid var(--line);
+      animation: pop 0.35s ease both;
+    }
+    .tok .img { border-color: color-mix(in srgb, var(--vlm) 50%, transparent); color: #c8e2f6; }
+    .tok .lang { border-color: color-mix(in srgb, var(--prefix) 50%, transparent); color: #b7efe8; }
+    .tok .state { border-color: color-mix(in srgb, var(--suffix) 55%, transparent); color: #f3d7a6; }
+    .tok .act { border-color: color-mix(in srgb, var(--out) 55%, transparent); color: #f2c2ba; }
+    .tok .time { border-color: rgba(255,255,255,0.25); color: #d5dde6; }
+    .tok .fast { border-color: color-mix(in srgb, var(--fast) 55%, transparent); color: #ddd0f7; }
+
+    .joint {
+      margin-top: 2px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--vlm-soft);
+      border: 1px solid color-mix(in srgb, var(--vlm) 40%, transparent);
+      display: grid;
+      gap: 8px;
+    }
+    .joint-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .joint-head strong { font-size: 0.98rem; }
+    .blocks {
+      display: grid;
+      grid-template-columns: 1.3fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    @media (max-width: 700px) {
+      .blocks { grid-template-columns: 1fr; }
+      .arrow { transform: rotate(90deg); justify-self: center; }
+    }
+    .block {
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.28);
+      border: 1px solid var(--line);
+      text-align: center;
+    }
+    .block .name { font-weight: 600; font-size: 0.95rem; }
+    .block .meta { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+    .arrow {
+      color: var(--muted);
+      font-size: 1.2rem;
+      text-align: center;
+    }
+    .note {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .note mark {
+      background: transparent;
+      color: var(--prefix);
+      font-weight: 600;
+    }
+
+    .out-panel { --accent: var(--out); }
+    .out-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 180px;
+      justify-content: center;
+    }
+    .step {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--out-soft);
+      border: 1px solid color-mix(in srgb, var(--out) 35%, transparent);
+      font-size: 0.9rem;
+      animation: pop 0.4s ease both;
+    }
+    .step .k {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .diff {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 4px;
+    }
+    @media (max-width: 900px) {
+      .diff { grid-template-columns: 1fr; }
+    }
+    .diff-item {
+      padding: 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.025);
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s, background 0.2s;
+    }
+    .diff-item:hover { transform: translateY(-2px); }
+    .diff-item.active {
+      border-color: color-mix(in srgb, var(--hl, var(--prefix)) 55%, transparent);
+      background: color-mix(in srgb, var(--hl, var(--prefix)) 10%, transparent);
+    }
+    .diff-item h4 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+    }
+    .diff-item p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .diff-item ul {
+      margin: 10px 0 0;
+      padding-left: 1.1em;
+      color: #c5d2de;
+      font-size: 0.86rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .legend i {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+
+    .flow-bar {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: rgba(0,0,0,0.2);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #b7c6d4;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .flow-bar .hi { color: var(--prefix); }
+    .flow-bar .lo { color: var(--suffix); }
+    .flow-bar .op { color: var(--muted); }
+
+    footer {
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    footer code { font-family: var(--mono); font-size: 0.75rem; }
+
+    .hidden { display: none !important; }
+    .dim { opacity: 0.35; filter: grayscale(0.3); }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes pop {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <h1 class="brand">π<span> Series</span> Architecture</h1>
+      <p class="sub">直观对照 openpi 中 π₀ / π₀.₅ / π₀-FAST：观测如何变成 prefix / suffix，再变成动作块。</p>
+    </header>
+
+    <div class="toolbar">
+      <div class="seg" role="tablist" aria-label="模型变体">
+        <button type="button" class="active" data-model="pi0">π₀</button>
+        <button type="button" data-model="pi05">π₀.₅</button>
+        <button type="button" data-model="fast">π₀-FAST</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="训练或推理">
+        <button type="button" class="active" data-mode="train">训练</button>
+        <button type="button" data-mode="infer">推理</button>
+      </div>
+      <div class="mode-label" id="modeHint">Flow Matching · MSE(u_t, v_t)</div>
+    </div>
+
+    <div class="stage">
+      <div class="io-row">
+        <!-- INPUTS -->
+        <section class="panel" style="--accent: var(--vlm)">
+          <h3>输入 Observation</h3>
+          <div class="chip-list">
+            <div class="chip"><span class="dot" style="--c: var(--vlm)"></span>三路相机 224²<code>image×3</code></div>
+            <div class="chip"><span class="dot" style="--c: var(--prefix)"></span>语言指令<code>tokens</code></div>
+            <div class="chip" id="stateChip"><span class="dot" style="--c: var(--suffix)"></span>本体状态<code>state</code></div>
+            <div class="chip" id="actionChip"><span class="dot" style="--c: var(--out)"></span>真值动作块<code>actions</code></div>
+          </div>
+        </section>
+
+        <!-- ARCH -->
+        <section class="panel arch" id="archPanel">
+          <div class="arch-title">
+            <strong id="archName">π₀ · Prefix + Suffix + Flow</strong>
+            <span class="badge" id="archBadge">PaliGemma 2B + Action Expert 300M</span>
+          </div>
+
+          <div class="lanes" id="lanesFlow">
+            <div class="lane prefix">
+              <div class="lane-label">Prefix <em>全注意力 · 可 KV cache</em></div>
+              <div class="tok" id="prefixToks"></div>
+            </div>
+            <div class="lane suffix" id="suffixLane">
+              <div class="lane-label">Suffix <em id="suffixHint">prefix 不 attend 到此侧</em></div>
+              <div class="tok" id="suffixToks"></div>
+            </div>
+          </div>
+
+          <div class="lanes hidden" id="lanesFast">
+            <div class="lane fast">
+              <div class="lane-label">Autoregressive sequence <em>图像 + 语言 + FAST 动作 token</em></div>
+              <div class="tok" id="fastToks"></div>
+            </div>
+          </div>
+
+          <div class="joint">
+            <div class="joint-head">
+              <strong id="jointTitle">Joint Transformer</strong>
+              <span class="badge" id="jointBadge">shared attention · expert layers</span>
+            </div>
+            <div class="blocks" id="jointBlocks">
+              <div class="block">
+                <div class="name">PaliGemma VLM</div>
+                <div class="meta">SigLIP + Gemma · 看图说话</div>
+              </div>
+              <div class="arrow">⟷</div>
+              <div class="block">
+                <div class="name">Action Expert</div>
+                <div class="meta" id="expertMeta">Gemma 300M · 连续动作</div>
+              </div>
+            </div>
+            <p class="note" id="jointNote">prefix 与 suffix 拼成一条序列；注意力掩码保证 <mark>图像/语言互见</mark>，suffix 可见 prefix，反向不可见。</p>
+          </div>
+        </section>
+
+        <!-- OUTPUT -->
+        <section class="panel out-panel">
+          <h3>输出 / 目标</h3>
+          <div class="out-flow" id="outFlow"></div>
+        </section>
+      </div>
+
+      <div class="flow-bar" id="flowBar"></div>
+
+      <div class="diff">
+        <div class="diff-item active" data-pick="pi0" style="--hl: var(--prefix)">
+          <h4>π₀</h4>
+          <p>经典 Flow Matching 动作专家</p>
+          <ul>
+            <li>state → suffix 连续 token</li>
+            <li>t 与 action 拼接过 MLP</li>
+            <li>默认 action_horizon=50</li>
+          </ul>
+        </div>
+        <div class="diff-item" data-pick="pi05" style="--hl: var(--suffix)">
+          <h4>π₀.₅</h4>
+          <p>你正在用的 pi05_libero</p>
+          <ul>
+            <li>state 离散化进语言侧</li>
+            <li>t 经 time_mlp → adaRMS</li>
+            <li>LIBERO 常用 horizon=10</li>
+          </ul>
+        </div>
+        <div class="diff-item" data-pick="fast" style="--hl: var(--fast)">
+          <h4>π₀-FAST</h4>
+          <p>自回归 + FAST 动作分词</p>
+          <ul>
+            <li>动作 → 离散 token</li>
+            <li>训练：token CE loss</li>
+            <li>推理：AR decode → 连续动作</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i style="background:var(--vlm)"></i>视觉</span>
+        <span><i style="background:var(--prefix)"></i>语言 / Prefix</span>
+        <span><i style="background:var(--suffix)"></i>状态 / Suffix</span>
+        <span><i style="background:var(--out)"></i>动作</span>
+        <span><i style="background:var(--fast)"></i>FAST tokens</span>
+      </div>
+    </div>
+
+    <footer>
+      对照源码：<code>models_pytorch/pi0_pytorch.py</code> · <code>gemma_pytorch.py</code> · <code>models/pi0_fast.py</code>
+      · 笔记 <code>learning/stage2/model_arch.md</code>
+    </footer>
+  </div>
+
+  <script>
+    const state = { model: "pi0", mode: "train" };
+
+    const els = {
+      modeHint: document.getElementById("modeHint"),
+      archName: document.getElementById("archName"),
+      archBadge: document.getElementById("archBadge"),
+      prefixToks: document.getElementById("prefixToks"),
+      suffixToks: document.getElementById("suffixToks"),
+      suffixHint: document.getElementById("suffixHint"),
+      lanesFlow: document.getElementById("lanesFlow"),
+      lanesFast: document.getElementById("lanesFast"),
+      fastToks: document.getElementById("fastToks"),
+      jointTitle: document.getElementById("jointTitle"),
+      jointBadge: document.getElementById("jointBadge"),
+      jointNote: document.getElementById("jointNote"),
+      expertMeta: document.getElementById("expertMeta"),
+      outFlow: document.getElementById("outFlow"),
+      flowBar: document.getElementById("flowBar"),
+      stateChip: document.getElementById("stateChip"),
+      actionChip: document.getElementById("actionChip"),
+    };
+
+    function tok(cls, text) {
+      return `<span class="${cls}">${text}</span>`;
+    }
+
+    function render() {
+      const { model, mode } = state;
+      const isFast = model === "fast";
+      const isPi05 = model === "pi05";
+      const train = mode === "train";
+
+      document.querySelectorAll(".seg button[data-model]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.model === model);
+      });
+      document.querySelectorAll(".seg button[data-mode]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === mode);
+      });
+      document.querySelectorAll(".diff-item").forEach((b) => {
+        b.classList.toggle("active", b.dataset.pick === model);
+      });
+
+      els.lanesFlow.classList.toggle("hidden", isFast);
+      els.lanesFast.classList.toggle("hidden", !isFast);
+
+      // action chip only meaningful in train for FM; for fast also train
+      els.actionChip.classList.toggle("dim", !train);
+      els.stateChip.classList.toggle("dim", false);
+
+      if (isFast) {
+        els.archName.textContent = "π₀-FAST · Autoregressive + FAST Tokenizer";
+        els.archBadge.textContent = "Pi0FASTConfig · discrete action tokens";
+        els.modeHint.textContent = train
+          ? "Autoregressive · token cross-entropy"
+          : "AR decode → FAST detokenize → actions";
+        els.jointTitle.textContent = "PaliGemma（自回归主干）";
+        els.jointBadge.textContent = "no flow expert · token LM head";
+        els.expertMeta.textContent = "动作变成词表里的 token";
+        els.jointNote.innerHTML =
+          "图像与语言仍做条件；动作被 <mark>FAST</mark> 编成离散 token，用语言建模目标训练，而不是回归速度场。";
+        els.fastToks.innerHTML = [
+          tok("img", "base_0_rgb"),
+          tok("img", "left_wrist"),
+          tok("img", "right_wrist"),
+          tok("lang", "prompt tokens"),
+          tok("fast", "FAST a₁"),
+          tok("fast", "FAST a₂"),
+          tok("fast", "… a_H"),
+        ].join("");
+        els.outFlow.innerHTML = train
+          ? `<div class="step"><span class="k">loss</span>对动作 token 做 CE（token_loss_mask）</div>
+             <div class="step"><span class="k">mask</span>token_ar_mask 控制因果可见性</div>`
+          : `<div class="step"><span class="k">sample</span>自回归采样动作 token</div>
+             <div class="step"><span class="k">decode</span>FAST → 连续 Actions [B,H,D]</div>`;
+        els.flowBar.innerHTML =
+          `<span class="hi">images+lang</span> <span class="op">→</span> VLM context <span class="op">→</span> ` +
+          `<span class="lo">FAST tokens</span> <span class="op">→</span> ` +
+          (train ? "CE loss" : "detokenize → action chunk");
+        return;
+      }
+
+      // π₀ / π₀.₅
+      els.archName.textContent = isPi05
+        ? "π₀.₅ · Prefix + Suffix + Flow（adaRMS）"
+        : "π₀ · Prefix + Suffix + Flow";
+      els.archBadge.textContent = "PaliGemma 2B + Action Expert 300M";
+      els.modeHint.textContent = train
+        ? "Flow Matching · MSE(u_t, v_t)"
+        : "Euler 积分 · t: 1 → 0 · sample_actions";
+      els.jointTitle.textContent = "Joint Transformer";
+      els.jointBadge.textContent = isPi05
+        ? "use_adarms = [False, True]"
+        : "use_adarms = [False, False]";
+      els.expertMeta.textContent = isPi05
+        ? "Gemma 300M · adaRMS(t)"
+        : "Gemma 300M · action∥time MLP";
+      els.jointNote.innerHTML = isPi05
+        ? "π₀.₅：state 进 <mark>语言侧</mark>；时间步经 time_mlp 注入 Action Expert 的 <mark>adaRMS</mark>。"
+        : "π₀：state 作为 suffix 的 <mark>连续 token</mark>；时间嵌入与噪声动作拼接后过 MLP。";
+
+      const prefix = [
+        tok("img", "base_0_rgb"),
+        tok("img", "left_wrist"),
+        tok("img", "right_wrist"),
+        tok("lang", "prompt tokens"),
+      ];
+      if (isPi05) prefix.push(tok("state", "state→lang tokens"));
+      els.prefixToks.innerHTML = prefix.join("");
+
+      const suffix = [];
+      if (!isPi05) suffix.push(tok("state", "state_proj"));
+      if (train) {
+        suffix.push(tok("act", "x_t = t·noise+(1-t)·a"));
+        suffix.push(tok("time", "t"));
+      } else {
+        suffix.push(tok("act", "x_t ← noise"));
+        suffix.push(tok("time", "t∈[1→0]"));
+      }
+      if (isPi05) suffix.push(tok("time", "adarms_cond"));
+      else suffix.push(tok("time", "action_time_mlp"));
+      els.suffixToks.innerHTML = suffix.join("");
+      els.suffixHint.textContent = "prefix 不 attend 到此侧";
+
+      els.outFlow.innerHTML = train
+        ? `<div class="step"><span class="k">target</span>u_t = noise − actions</div>
+           <div class="step"><span class="k">pred</span>v_t = action_out_proj(suffix)</div>
+           <div class="step"><span class="k">loss</span>MSE(u_t, v_t)</div>`
+        : `<div class="step"><span class="k">cache</span>prefix KV 只算一次</div>
+           <div class="step"><span class="k">denoise</span>x ← x + dt · v_t</div>
+           <div class="step"><span class="k">out</span>Actions [B, H, D]</div>`;
+
+      els.flowBar.innerHTML = train
+        ? `<span class="hi">embed_prefix</span> <span class="op">+</span> <span class="lo">embed_suffix(x_t,t)</span> <span class="op">→</span> expert <span class="op">→</span> v_t <span class="op">↔</span> u_t`
+        : `<span class="hi">prefix + KV cache</span> <span class="op">→</span> loop <span class="lo">denoise_step</span> <span class="op">→</span> Euler <span class="op">→</span> action chunk`;
+    }
+
+    document.querySelectorAll(".seg button[data-model]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.model = b.dataset.model;
+        render();
+      });
+    });
+    document.querySelectorAll(".seg button[data-mode]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.mode = b.dataset.mode;
+        render();
+      });
+    });
+    document.querySelectorAll(".diff-item").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.model = b.dataset.pick;
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

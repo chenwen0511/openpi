@@ -117,7 +117,7 @@ class BaseModel(nnx.Module, abc.ABC):
   language tokens─► │ PaliGemma language embed    │──┼─► prefix tokens
                     └─────────────────────────────┘  │
                                                      │  joint transformer
-  state ──────────► (π₀: 连续 token / π₀.₅: 进语言) │  (PaliGemma + Action Expert)
+  state ──────────► (π₀: 连续 token / π₀.₅: 进语言)  │  (PaliGemma + Action Expert)
   noisy actions ──► action_in_proj + time embed  ───┼─► suffix tokens
   flow time t ────► (π₀: MLP 拼进 action；π₀.₅: adaRMS) │
                                                      ▼
@@ -128,7 +128,7 @@ class BaseModel(nnx.Module, abc.ABC):
 
 两段序列：
 
-1. **Prefix**：图像 token + 语言 token（彼此全注意力）  
+1. **Prefix**：图像 token + 语言 token（彼此全注意力）
 2. **Suffix**：state（π₀）+ 噪声动作序列（因果/块内注意）；**prefix 不 attend 到 suffix**
 
 ---
@@ -293,16 +293,16 @@ LIBERO obs
 - `sample_actions`：自回归解码 token → 再 decode 成连续动作  
 - 配置：`Pi0FASTConfig`（`src/openpi/models/pi0_fast.py`）
 
-阶段 2 建议：**先把上面 π₀/π₀.₅ + `PI0Pytorch.forward/sample_actions` 吃透**，再读 FAST。
+阶段 2 建议：**先把上面 π₀/π₀.₅ +** `PI0Pytorch.forward/sample_actions` **吃透**，再读 FAST。
 
 ---
 
 ## 9. 建议阅读顺序
 
-1. `model.py`：`Observation` / `BaseModel` / 数据 dict 注释  
-2. `pi0_config.py`：`pi05` 开关含义  
-3. `pi0_pytorch.py`：`embed_prefix` → `embed_suffix` → `forward` → `sample_actions`  
-4. `gemma_pytorch.py`：`PaliGemmaWithExpertModel.forward`  
-5. （可选）JAX `pi0.py` 对照同名方法  
+1. `model.py`：`Observation` / `BaseModel` / 数据 dict 注释
+2. `pi0_config.py`：`pi05` 开关含义
+3. `pi0_pytorch.py`：`embed_prefix` → `embed_suffix` → `forward` → `sample_actions`
+4. `gemma_pytorch.py`：`PaliGemmaWithExpertModel.forward`
+5. （可选）JAX `pi0.py` 对照同名方法
 
 检验标准：能讲清「图像/语言如何进 prefix、动作噪声如何进 suffix、训练回归什么、推理如何从噪声积到动作块」。
